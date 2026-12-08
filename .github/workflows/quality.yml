@@ -10,15 +10,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
       - name: Strict TypeScript
         run: npm run typecheck
-        continue-on-error: true
       - name: ESLint
         run: npm run lint
-        continue-on-error: true
       - name: Formatting
         run: npm run format:check
-        continue-on-error: true
       - name: Coverage baseline
         run: npm run coverage
+      - name: Dependency audit details
+        if: always()
+        run: npm audit --json > audit-report.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: audit-report.json
+      - name: Dependency audit summary
+        if: always()
+        run: npm audit || true
