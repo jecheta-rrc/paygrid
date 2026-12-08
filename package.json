@@ -11,7 +11,8 @@
     "start": "node src/server.ts",
     "publisher": "node src/events.ts publisher",
     "consumer": "node src/events.ts consumer",
-    "token": "node src/token.ts"
+    "token": "node src/token.ts",
+    "benchmark": "node scripts/benchmark.ts"
   },
   "dependencies": {
     "pg": "8.16.3",
