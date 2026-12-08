@@ -17,6 +17,10 @@ services:
       - "127.0.0.1:15672:15672"
     volumes:
       - rabbitdata:/var/lib/rabbitmq
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
 volumes:
   pgdata:
   rabbitdata:
