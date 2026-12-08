@@ -19,7 +19,8 @@ export class PostgresEngine {
       const p =
         inserted.rows[0] ??
         (await client.query('SELECT * FROM payments WHERE idempotency_key=$1', [key])).rows[0];
-      if (p.amount !== amount || p.currency !== currency) throw new DomainError('IDEMPOTENCY_CONFLICT');
+      if (p.amount !== amount || p.currency !== currency)
+        throw new DomainError('IDEMPOTENCY_CONFLICT');
       if (inserted.rowCount) {
         if (p.status === 'captured')
           await client.query(
