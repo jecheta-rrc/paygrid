@@ -1,3 +1,4 @@
+import { DomainError } from './errors.ts';
 import { validatePayment, paymentStatus } from './payment-policy.ts';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -18,7 +19,7 @@ export class PostgresEngine {
       const p =
         inserted.rows[0] ??
         (await client.query('SELECT * FROM payments WHERE idempotency_key=$1', [key])).rows[0];
-      if (p.amount !== amount || p.currency !== currency) throw new Error('IDEMPOTENCY_CONFLICT');
+      if (p.amount !== amount || p.currency !== currency) throw new DomainError('IDEMPOTENCY_CONFLICT');
       if (inserted.rowCount) {
         if (p.status === 'captured')
           await client.query(
