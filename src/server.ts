@@ -10,6 +10,7 @@ const secret=process.env.JWT_SECRET;
 if(!secret||Buffer.byteLength(secret)<32)throw Error('JWT_SECRET must be at least 32 bytes');
 const allow=limiter();
 const pool=process.env.DATABASE_URL ? new pg.Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:2000,query_timeout:2000}) : null;
+pool?.on('error',error=>console.error('Idle database connection failed',error.message));
 const engine=pool ? new PostgresEngine(pool) : new PaymentEngine();
 createServer(async(req,res)=>{
  const started=performance.now(), requestId=randomUUID();
