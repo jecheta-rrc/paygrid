@@ -1,3 +1,4 @@
+import { DomainError } from './errors.ts';
 export const MAX_PAYMENT_CENTS = 100_000_000;
 export const RISK_THRESHOLD_CENTS = 1_000_000;
 export type Currency = 'CAD' | 'USD';
@@ -15,7 +16,7 @@ export function validatePayment(key: unknown, amount: unknown, currency: unknown
     amount > MAX_PAYMENT_CENTS ||
     (currency !== 'CAD' && currency !== 'USD')
   ) {
-    throw new Error('INVALID_INPUT');
+    throw new DomainError('INVALID_INPUT');
   }
 }
 

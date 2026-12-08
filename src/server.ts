@@ -1,3 +1,4 @@
+import { readJsonBody } from './http-body.ts';
 import { apiError } from './errors.ts';
 import { observe, registry } from './metrics.ts';
 import { randomUUID } from 'node:crypto';
@@ -104,24 +105,14 @@ createServer(
             .match(/^application\/json$/)
         )
           return send(415, { error: 'UNSUPPORTED_MEDIA_TYPE' });
-        const chunks: Buffer[] = [];
-        let bytes = 0;
-        for await (const chunk of req) {
-          const part = Buffer.from(chunk);
-          bytes += part.length;
-          if (bytes > 8192) return send(413, { error: 'PAYLOAD_TOO_LARGE' });
-          chunks.push(part);
-        }
-        const body = Buffer.concat(chunks).toString('utf8');
-        const input = JSON.parse(body);
-        if (!input || typeof input !== 'object' || Array.isArray(input))
-          return send(400, { error: 'INVALID_INPUT' });
+        const input = await readJsonBody(req);
+        if (!input) return send(413, { error: 'PAYLOAD_TOO_LARGE' });
         return send(
           200,
           await engine.create(
             req.headers['idempotency-key'] as string,
-            input.amount,
-            input.currency,
+            input.amount as number,
+            input.currency as 'CAD' | 'USD',
           ),
         );
       }

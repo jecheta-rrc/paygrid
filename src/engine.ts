@@ -1,3 +1,4 @@
+import { DomainError } from './errors.ts';
 import { validatePayment, paymentStatus } from './payment-policy.ts';
 import { randomUUID } from 'node:crypto';
 export type Payment = {
@@ -16,7 +17,7 @@ export class PaymentEngine {
     const fingerprint = JSON.stringify([amount, currency]);
     const previous = this.keys.get(key);
     if (previous) {
-      if (previous.fingerprint !== fingerprint) throw new Error('IDEMPOTENCY_CONFLICT');
+      if (previous.fingerprint !== fingerprint) throw new DomainError('IDEMPOTENCY_CONFLICT');
       return { ...previous.payment };
     }
     const payment: Payment = {
