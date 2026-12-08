@@ -14,6 +14,7 @@ export class PostgresEngine {
    if(inserted.rowCount){
     if(p.status==='captured') await client.query("INSERT INTO ledger_entries(payment_id,account,amount,currency) VALUES($1,'processor_receivable',$2,$3),($1,'merchant_payable',-$2,$3)",[p.id,amount,currency]);
     await client.query('INSERT INTO audit_events(payment_id,event_type) VALUES($1,$2)',[p.id,p.status]);
+    await client.query('INSERT INTO outbox(id,payment_id,event_type,payload) VALUES($1,$2,$3,$4)',[randomUUID(),p.id,'payment.'+p.status,JSON.stringify({amount,currency,status:p.status})]);
    }
    await client.query('COMMIT');
    return {id:p.id,amount:p.amount,currency:p.currency,status:p.status,createdAt:p.created_at};
