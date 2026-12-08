@@ -24,3 +24,17 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm test
+      - name: Concurrent API benchmark
+        env:
+          JWT_SECRET: ci-only-secret-not-for-production-123456789
+          DATABASE_URL: postgresql://paygrid:test-only@localhost:5432/paygrid
+        run: |
+          npm start > /tmp/paygrid-api.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health; then break; fi
+            sleep 1
+          done
+          export BENCH_TOKEN="$(node src/token.ts operator ci-benchmark)"
+          npm run benchmark
