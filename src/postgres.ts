@@ -1,14 +1,15 @@
+import { validatePayment, paymentStatus } from './payment-policy.ts';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 export class PostgresEngine {
  constructor(privatePool: pg.Pool) { this.pool=privatePool; }
  private pool: pg.Pool;
  async create(key:string, amount:number, currency:string) {
-  if(typeof key!=='string'||!key.trim()||key.length>128||!Number.isSafeInteger(amount)||amount<1||amount>100000000||!['CAD','USD'].includes(currency)) throw new Error('INVALID_INPUT');
+  validatePayment(key, amount, currency);
   const client=await this.pool.connect();
   try {
    await client.query('BEGIN');
-   const inserted=await client.query('INSERT INTO payments(id,idempotency_key,amount,currency,status) VALUES($1,$2,$3,$4,$5) ON CONFLICT(idempotency_key) DO NOTHING RETURNING *',[randomUUID(),key,amount,currency,amount>1000000?'declined':'captured']);
+   const inserted=await client.query('INSERT INTO payments(id,idempotency_key,amount,currency,status) VALUES($1,$2,$3,$4,$5) ON CONFLICT(idempotency_key) DO NOTHING RETURNING *',[randomUUID(),key,amount,currency,paymentStatus(amount)]);
    const p=inserted.rows[0] ?? (await client.query('SELECT * FROM payments WHERE idempotency_key=$1',[key])).rows[0];
    if(p.amount!==amount||p.currency!==currency) throw new Error('IDEMPOTENCY_CONFLICT');
    if(inserted.rowCount){
