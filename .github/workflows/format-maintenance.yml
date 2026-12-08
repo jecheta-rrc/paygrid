@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  pull-requests: write
 jobs:
   format:
     runs-on: ubuntu-latest
@@ -12,7 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm install --save-dev --save-exact typescript-eslint@8.75.0 --ignore-scripts
+      - run: npm audit --audit-level=moderate
       - run: npm run format
       - run: npm run typecheck
       - run: npm run lint
@@ -24,9 +24,9 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "maintenance/format-${GITHUB_RUN_ID}"
-          git add src test scripts browser
+          git add src test scripts browser package.json
           git add -f package-lock.json
           git diff --cached --quiet && exit 0
-          git commit -m "Apply Prettier and lock dependencies"
+          git commit -m "Update lint dependencies and lockfile"
           git push origin HEAD
-          gh pr create --base main --title "Apply formatting and dependency lockfile" --body "Automated formatting and reproducible dependency resolution. Typecheck, lint and formatting checks passed."
+          echo "Maintenance branch pushed; open a pull request for review."
