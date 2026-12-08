@@ -33,3 +33,6 @@ Run `docker compose up -d` for local PostgreSQL and RabbitMQ. Apply both SQL mig
 
 ## Reliability
 Consumers retry database writes up to four times with exponential backoff before dead-lettering. Broker startup retries are bounded; a closed broker connection exits the worker so an external supervisor can restart it. Optional REDIS_URL (local redis://localhost:6379) enables best-effort acknowledgement/dead-letter counters; PostgreSQL remains authoritative. Redis counters are not financial records. Retry unit tests cover transient recovery and exhaustion. Full broker/Redis integration and supervised restart testing remain pending.
+
+## Operations dashboard
+Open http://127.0.0.1:3000 after npm start. The responsive dashboard uses live API data, supports simulated payment creation, searchable history, currency-separated captured totals and ledger consistency views. API health is not full infrastructure health. Broker metrics and authentication are not exposed yet. Do not expose this unauthenticated sandbox publicly.
