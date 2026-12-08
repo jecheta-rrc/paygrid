@@ -10,11 +10,13 @@
     "test": "node --test test/*.test.ts",
     "start": "node src/server.ts",
     "publisher": "node src/events.ts publisher",
-    "consumer": "node src/events.ts consumer"
+    "consumer": "node src/events.ts consumer",
+    "token": "node src/token.ts"
   },
   "dependencies": {
     "pg": "8.16.3",
     "amqplib": "0.10.9",
-    "redis": "4.7.1"
+    "redis": "4.7.1",
+    "jsonwebtoken": "9.0.2"
   }
 }
