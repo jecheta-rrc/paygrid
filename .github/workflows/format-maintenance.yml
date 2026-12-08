@@ -1,0 +1,32 @@
+name: PayGrid formatting maintenance
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npm run format
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Commit formatting on maintenance branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "maintenance/format-${GITHUB_RUN_ID}"
+          git add src test scripts browser
+          git add -f package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Apply Prettier and lock dependencies"
+          git push origin HEAD
+          gh pr create --base main --title "Apply formatting and dependency lockfile" --body "Automated formatting and reproducible dependency resolution. Typecheck, lint and formatting checks passed."
