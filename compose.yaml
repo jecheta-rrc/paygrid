@@ -12,6 +12,9 @@ services:
       - ./db:/docker-entrypoint-initdb.d:ro
   rabbitmq:
     image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: paygrid
+      RABBITMQ_DEFAULT_PASS: local-only
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
@@ -32,6 +35,32 @@ services:
       - "127.0.0.1:3000:3000"
     depends_on:
       - postgres
+  publisher:
+    build: .
+    entrypoint: ["node", "src/events.ts", "publisher"]
+    command: []
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://paygrid:local-only@postgres:5432/paygrid
+      AMQP_URL: amqp://paygrid:local-only@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
+  consumer:
+    build: .
+    entrypoint: ["node", "src/events.ts", "consumer"]
+    command: []
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgresql://paygrid:local-only@postgres:5432/paygrid
+      AMQP_URL: amqp://paygrid:local-only@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - postgres
+      - rabbitmq
+      - redis
   prometheus:
     image: prom/prometheus:v3.5.0
     volumes:
