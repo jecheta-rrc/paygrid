@@ -1,3 +1,4 @@
+import { validatePayment, paymentStatus } from './payment-policy.ts';
 import { randomUUID } from 'node:crypto';
 export type Payment = { id: string; amount: number; currency: 'CAD' | 'USD'; status: 'captured' | 'declined'; createdAt: string };
 export class PaymentEngine {
@@ -5,14 +6,14 @@ export class PaymentEngine {
   private keys = new Map<string, { fingerprint: string; payment: Payment }>();
   private ledger: { paymentId: string; account: string; amount: number; currency: string }[] = [];
   create(key: string, amount: number, currency: 'CAD' | 'USD'): Payment {
-    if (typeof key !== 'string' || !key.trim() || key.length > 128 || !Number.isSafeInteger(amount) || amount <= 0 || amount > 100000000 || !['CAD','USD'].includes(currency)) throw new Error('INVALID_INPUT');
+    validatePayment(key, amount, currency);
     const fingerprint = JSON.stringify([amount,currency]);
     const previous = this.keys.get(key);
     if (previous) {
       if (previous.fingerprint !== fingerprint) throw new Error('IDEMPOTENCY_CONFLICT');
       return {...previous.payment};
     }
-    const payment: Payment = {id:randomUUID(),amount,currency,status:amount > 1000000 ? 'declined' : 'captured',createdAt:new Date().toISOString()};
+    const payment: Payment = {id:randomUUID(),amount,currency,status:paymentStatus(amount),createdAt:new Date().toISOString()};
     if(payment.status === 'captured') this.ledger.push({paymentId:payment.id,account:'processor_receivable',amount,currency},{paymentId:payment.id,account:'merchant_payable',amount:-amount,currency});
     this.records.set(payment.id,payment);
     this.keys.set(key,{fingerprint,payment});
