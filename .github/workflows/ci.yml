@@ -15,7 +15,19 @@ jobs:
         ports:
           - 5432:5432
         options: --health-cmd "pg_isready -U paygrid" --health-interval 5s --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4-management
+        ports:
+          - 5672:5672
+        options: --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 10s --health-timeout 10s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      TEST_AMQP_URL: amqp://guest:guest@localhost:5672
+      TEST_REDIS_URL: redis://localhost:6379
       TEST_DATABASE_URL: postgresql://paygrid:test-only@localhost:5432/paygrid
     steps:
       - uses: actions/checkout@v4
@@ -38,3 +50,8 @@ jobs:
           done
           export BENCH_TOKEN="$(node src/token.ts operator ci-benchmark)"
           npm run benchmark
+      - name: Browser demo smoke test
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+          npx playwright test browser/demo.spec.ts
