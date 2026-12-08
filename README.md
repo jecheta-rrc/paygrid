@@ -36,3 +36,6 @@ Consumers retry database writes up to four times with exponential backoff before
 
 ## Operations dashboard
 Open http://127.0.0.1:3000 after npm start. The responsive dashboard uses live API data, supports simulated payment creation, searchable history, currency-separated captured totals and ledger consistency views. API health is not full infrastructure health. Broker metrics and authentication are not exposed yet. Do not expose this unauthenticated sandbox publicly.
+
+## API security
+Set JWT_SECRET to a securely generated random secret of at least 32 bytes before starting the server. Generate a one-hour local token with `npm run token -- operator demo-user` (roles: admin, operator, auditor). Paste the token into the dashboard; it is not persisted. API requests require a Bearer token except the dashboard shell and health endpoint. Auditors cannot write. The server applies a process-local IP rate limit, request size and content-type checks, and browser security headers. This is local token issuance, not a user login or identity provider. Admin and operator currently have identical API permissions. TLS, token revocation, distributed rate limiting, strict CSP without inline scripts, and security integration testing remain pending. Do not expose publicly yet.
