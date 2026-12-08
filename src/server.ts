@@ -9,11 +9,12 @@ import {PostgresEngine} from './postgres.ts';
 const secret=process.env.JWT_SECRET;
 if(!secret||Buffer.byteLength(secret)<32)throw Error('JWT_SECRET must be at least 32 bytes');
 const allow=limiter();
-const engine=process.env.DATABASE_URL ? new PostgresEngine(new pg.Pool({connectionString:process.env.DATABASE_URL})) : new PaymentEngine();
+const pool=process.env.DATABASE_URL ? new pg.Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:2000,query_timeout:2000}) : null;
+const engine=pool ? new PostgresEngine(pool) : new PaymentEngine();
 createServer(async(req,res)=>{
  const started=performance.now(), requestId=randomUUID();
  const route=(req.url??'/').split('?')[0];
- const label=['/','/health','/payments','/ledger','/reconciliation','/metrics'].includes(route)?route:'other';
+ const label=['/','/health','/ready','/payments','/ledger','/reconciliation','/metrics'].includes(route)?route:'other';
  const method=['GET','POST'].includes(req.method??'')?req.method!:'OTHER';
  res.setHeader('X-Request-Id',requestId);
  res.on('finish',()=>{const seconds=(performance.now()-started)/1000;observe(method,label,res.statusCode,seconds);console.log(JSON.stringify({requestId,method,route:label,status:res.statusCode,durationMs:seconds*1000}));});
@@ -28,6 +29,9 @@ createServer(async(req,res)=>{
  const path=new URL(req.url ?? '/', 'http://localhost').pathname;
  if(req.method==='GET' && path==='/'){const html=await readFile(new URL('../public/index.html',import.meta.url));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(html);}
  if(req.method==='GET' && path==='/health') return send(200,{status:'ok',mode:'simulation'});
+ if(req.method==='GET' && path==='/ready'){
+  try{if(pool)await pool.query('SELECT 1');return send(200,{status:'ready',database:pool?'reachable':'memory-mode'});}catch{return send(503,{status:'not_ready',database:'unreachable'});}
+ }
  const access=authorize(req.headers.authorization,secret,req.method!=='GET');
  if(access!==200)return send(access,{error:access===401?'UNAUTHORIZED':'FORBIDDEN'});
  if(req.method==='GET' && path==='/payments') return send(200,await engine.list());
