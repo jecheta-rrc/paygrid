@@ -18,6 +18,7 @@ npm start
 For persistent mode, create a PostgreSQL database, set DATABASE_URL to its connection string, and apply the schema:
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_init.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/002_outbox.sql
 npm start
 ```
 Set TEST_DATABASE_URL to a separate test database to enable integration tests. Never use a production database.
@@ -25,4 +26,7 @@ Set TEST_DATABASE_URL to a separate test database to enable integration tests. N
 POST /payments accepts JSON amount (integer cents) and currency (CAD or USD), with an Idempotency-Key header. GET /payments, /ledger, /reconciliation and /health provide sandbox inspection. Server binds to localhost.
 
 ## Limitations
-No authentication, real processor, external settlement reconciliation, message broker, distributed workers or production deployment yet. The risk rule is a simulated amount threshold. SQL migrations and node-postgres are used instead of Prisma at this stage to expose transaction semantics directly.
+No authentication, real processor, external settlement reconciliation, production deployment yet. The risk rule is a simulated amount threshold. SQL migrations and node-postgres are used instead of Prisma at this stage to expose transaction semantics directly.
+
+## Event processing (initial implementation)
+Run `docker compose up -d` for local PostgreSQL and RabbitMQ. Apply both SQL migrations to existing databases. Set DATABASE_URL and AMQP_URL (local default `amqp://guest:guest@localhost:5672`). Run `npm run publisher` and `npm run consumer` in separate terminals. Payment writes and outbox events commit together; the publisher marks events published after broker confirmation. The consumer records event IDs uniquely before acknowledging. Delivery is at least once; duplicates are expected. Failed consumer messages go to a dead-letter queue. Automatic retries, reconnect handling and broker integration tests are not implemented yet. The consumer currently records receipt only, not external settlement.
