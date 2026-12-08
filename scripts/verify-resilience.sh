@@ -18,3 +18,17 @@ wait_status http://127.0.0.1:3000/ready 200
 wait_status http://127.0.0.1:3001/api/health 200
 curl -fsS http://127.0.0.1:3000/metrics | grep -q paygrid_http_requests_total
 echo "Database outage recovery, authorization and monitoring checks passed"
+
+docker compose stop rabbitmq redis
+PAYMENT_ID=$(node --input-type=module -e "import pg from 'pg'; import {PostgresEngine} from './src/postgres.ts'; import {randomUUID} from 'node:crypto'; const pool=new pg.Pool({connectionString:'postgresql://paygrid:local-only@127.0.0.1:5432/paygrid'}); try {console.log((await new PostgresEngine(pool).create(randomUUID(),2500,'CAD')).id)} finally {await pool.end()}")
+[[ "$PAYMENT_ID" =~ ^[a-zA-Z0-9_-]+$ ]]
+query(){ docker compose exec -T postgres psql -U paygrid -d paygrid -Atc "$1"; }
+test "$(query "SELECT count(*) FROM outbox WHERE payment_id='$PAYMENT_ID' AND published_at IS NULL")" = 1
+docker compose start rabbitmq
+for i in $(seq 1 90); do
+  if [ "$(query "SELECT count(*) FROM processed_events WHERE payment_id='$PAYMENT_ID'")" = 1 ]; then break; fi
+  sleep 2
+done
+test "$(query "SELECT count(*) FROM processed_events WHERE payment_id='$PAYMENT_ID'")" = 1
+docker compose start redis
+echo "Broker outage preserved payment; event delivered with Redis offline"
