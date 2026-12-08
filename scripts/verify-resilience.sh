@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export JWT_SECRET=local-test-only-secret-123456789012345
+export GRAFANA_PASSWORD=local-test-only-password
+export COMPOSE_PROJECT_NAME=paygrid-verification
+trap 'docker compose down -v' EXIT
+docker compose up -d --build
+wait_status(){ for i in $(seq 1 60); do if [ "$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)" = "$2" ]; then return; fi; sleep 2; done; return 1; }
+wait_status http://127.0.0.1:3000/ready 200
+wait_status http://127.0.0.1:3000/payments 401
+TOKEN=$(node src/token.ts auditor verification)
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3000/payments)" = 403
+docker compose stop postgres
+wait_status http://127.0.0.1:3000/ready 503
+wait_status http://127.0.0.1:3000/health 200
+docker compose start postgres
+wait_status http://127.0.0.1:3000/ready 200
+wait_status http://127.0.0.1:3001/api/health 200
+curl -fsS http://127.0.0.1:3000/metrics | grep -q paygrid_http_requests_total
+echo "Database outage recovery, authorization and monitoring checks passed"
