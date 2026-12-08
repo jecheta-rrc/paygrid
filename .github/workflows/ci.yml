@@ -5,9 +5,22 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: paygrid
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: paygrid
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U paygrid" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://paygrid:test-only@localhost:5432/paygrid
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm install
       - run: npm test
