@@ -6,9 +6,13 @@ export type PaymentStatus = 'captured' | 'declined';
 /** Validate untrusted payment input before any persistence operation. */
 export function validatePayment(key: unknown, amount: unknown, currency: unknown): void {
   if (
-    typeof key !== 'string' || !key.trim() || key.length > 128 ||
-    typeof amount !== 'number' || !Number.isSafeInteger(amount) ||
-    amount <= 0 || amount > MAX_PAYMENT_CENTS ||
+    typeof key !== 'string' ||
+    !key.trim() ||
+    key.length > 128 ||
+    typeof amount !== 'number' ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    amount > MAX_PAYMENT_CENTS ||
     (currency !== 'CAD' && currency !== 'USD')
   ) {
     throw new Error('INVALID_INPUT');
