@@ -1,3 +1,5 @@
+import {observe,registry} from './metrics.ts';
+import {randomUUID} from 'node:crypto';
 import {authorize,limiter} from './auth.ts';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -9,11 +11,18 @@ if(!secret||Buffer.byteLength(secret)<32)throw Error('JWT_SECRET must be at leas
 const allow=limiter();
 const engine=process.env.DATABASE_URL ? new PostgresEngine(new pg.Pool({connectionString:process.env.DATABASE_URL})) : new PaymentEngine();
 createServer(async(req,res)=>{
+ const started=performance.now(), requestId=randomUUID();
+ const route=(req.url??'/').split('?')[0];
+ const label=['/','/health','/payments','/ledger','/reconciliation','/metrics'].includes(route)?route:'other';
+ const method=['GET','POST'].includes(req.method??'')?req.method!:'OTHER';
+ res.setHeader('X-Request-Id',requestId);
+ res.on('finish',()=>{const seconds=(performance.now()-started)/1000;observe(method,label,res.statusCode,seconds);console.log(JSON.stringify({requestId,method,route:label,status:res.statusCode,durationMs:seconds*1000}));});
  const send=(status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('X-Frame-Options','DENY');
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+ if(req.method==='GET' && route==='/metrics' && process.env.ENABLE_METRICS==='true'){res.writeHead(200,{'Content-Type':registry.contentType});return res.end(await registry.metrics());}
  if(!allow(req.socket.remoteAddress??'unknown'))return send(429,{error:'RATE_LIMITED'});
  try {
  const path=new URL(req.url ?? '/', 'http://localhost').pathname;
@@ -32,4 +41,4 @@ createServer(async(req,res)=>{
  }
  return send(404,{error:'NOT_FOUND'});
  }catch(e){const code=e instanceof Error?e.message:'';return send(code==='IDEMPOTENCY_CONFLICT'?409:code==='INVALID_INPUT'||e instanceof SyntaxError?400:500,{error:code==='IDEMPOTENCY_CONFLICT'?code:code==='INVALID_INPUT'||e instanceof SyntaxError?'INVALID_INPUT':'INTERNAL_ERROR'});}
-}).listen(3000,'127.0.0.1',()=>console.log('PayGrid sandbox: http://127.0.0.1:3000'));
+}).listen(3000,process.env.BIND_HOST??'127.0.0.1',()=>console.log('PayGrid sandbox: http://127.0.0.1:3000'));
