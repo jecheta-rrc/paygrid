@@ -1,3 +1,4 @@
+import { apiError } from './errors.ts';
 import { observe, registry } from './metrics.ts';
 import { randomUUID } from 'node:crypto';
 import { authorize, limiter } from './auth.ts';
@@ -126,22 +127,8 @@ createServer(
       }
       return send(404, { error: 'NOT_FOUND' });
     } catch (e) {
-      const code = e instanceof Error ? e.message : '';
-      return send(
-        code === 'IDEMPOTENCY_CONFLICT'
-          ? 409
-          : code === 'INVALID_INPUT' || e instanceof SyntaxError
-            ? 400
-            : 500,
-        {
-          error:
-            code === 'IDEMPOTENCY_CONFLICT'
-              ? code
-              : code === 'INVALID_INPUT' || e instanceof SyntaxError
-                ? 'INVALID_INPUT'
-                : 'INTERNAL_ERROR',
-        },
-      );
+      const failure = apiError(e);
+      return send(failure.status, { error: failure.error });
     }
   },
 ).listen(3000, process.env.BIND_HOST ?? '127.0.0.1', () =>
