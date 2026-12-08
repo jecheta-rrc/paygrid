@@ -34,7 +34,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
+      - run: npm ci
+      - name: Initialize test database before parallel suites
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_init.sql -f db/002_outbox.sql
       - run: npm test
       - name: Concurrent API benchmark
         env:
