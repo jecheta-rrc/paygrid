@@ -13,7 +13,12 @@ test('maps expected API failures', () => {
 });
 
 test('redacts unexpected internal failures', () => {
-  for (const error of [new Error('private database details'), new Error('INVALID_INPUT'), null, 'unknown']) {
+  for (const error of [
+    new Error('private database details'),
+    new Error('INVALID_INPUT'),
+    null,
+    'unknown',
+  ]) {
     assert.deepEqual(apiError(error), { status: 500, error: 'INTERNAL_ERROR' });
   }
 });
