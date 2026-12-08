@@ -12,7 +12,7 @@ const allow=limiter();
 const pool=process.env.DATABASE_URL ? new pg.Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:2000,query_timeout:2000}) : null;
 pool?.on('error',error=>console.error('Idle database connection failed',error.message));
 const engine=pool ? new PostgresEngine(pool) : new PaymentEngine();
-createServer(async(req,res)=>{
+createServer({requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
  const started=performance.now(), requestId=randomUUID();
  const route=(req.url??'/').split('?')[0];
  const label=['/','/health','/ready','/payments','/ledger','/reconciliation','/metrics'].includes(route)?route:'other';
@@ -39,9 +39,9 @@ createServer(async(req,res)=>{
  if(req.method==='GET' && path==='/ledger') return send(200,await engine.entries());
  if(req.method==='GET' && path==='/reconciliation') return send(200,await engine.reconcile());
  if(req.method==='POST' && path==='/payments'){
- if(!req.headers['content-type']?.toLowerCase().startsWith('application/json'))return send(415,{error:'UNSUPPORTED_MEDIA_TYPE'});
- let body=''; for await(const chunk of req){body+=chunk.toString();if(body.length>8192)return send(413,{error:'PAYLOAD_TOO_LARGE'});}
- const input=JSON.parse(body); if(!input || typeof input!=='object')return send(400,{error:'INVALID_INPUT'});
+ if(!req.headers['content-type']?.split(';')[0].trim().toLowerCase().match(/^application\/json$/))return send(415,{error:'UNSUPPORTED_MEDIA_TYPE'});
+ const chunks:Buffer[]=[]; let bytes=0; for await(const chunk of req){const part=Buffer.from(chunk);bytes+=part.length;if(bytes>8192)return send(413,{error:'PAYLOAD_TOO_LARGE'});chunks.push(part);} const body=Buffer.concat(chunks).toString('utf8');
+ const input=JSON.parse(body); if(!input || typeof input!=='object'||Array.isArray(input))return send(400,{error:'INVALID_INPUT'});
  return send(200,await engine.create(req.headers['idempotency-key'] as string,input.amount,input.currency));
  }
  return send(404,{error:'NOT_FOUND'});
