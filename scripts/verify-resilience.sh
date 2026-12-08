@@ -3,9 +3,9 @@ set -euo pipefail
 export JWT_SECRET=local-test-only-secret-123456789012345
 export GRAFANA_PASSWORD=local-test-only-password
 export COMPOSE_PROJECT_NAME=paygrid-verification
-trap 'docker compose down -v' EXIT
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then docker compose logs --tail=80; fi; docker compose down -v; exit "$rc"' EXIT
 docker compose up -d --build
-wait_status(){ for i in $(seq 1 60); do if [ "$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)" = "$2" ]; then return; fi; sleep 2; done; return 1; }
+wait_status(){ for i in $(seq 1 60); do if [ "$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)" = "$2" ]; then echo "PASS $1 -> $2"; return; fi; sleep 2; done; echo "FAIL $1 expected $2"; return 1; }
 wait_status http://127.0.0.1:3000/ready 200
 wait_status http://127.0.0.1:3000/payments 401
 TOKEN=$(node src/token.ts auditor verification)
